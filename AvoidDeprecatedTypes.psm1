@@ -66,12 +66,7 @@ function AvoidDeprecatedTypes {
         ) -or
         # Match New-Object BadType style invocations
         ($Ast -is [CommandAst] -and
-            $Ast.GetCommandName() -eq 'New-Object' -and
-            ($Ast.CommandElements | where {
-                $_ -is [StringConstantExpressionAst] -and
-                $_.Value -ne 'New-Object' -and
-                $typeRecommendations.ContainsKey($_.Value)
-            })
+            $Ast.GetCommandName() -in @('New-Object', 'Microsoft.PowerShell.Utility\New-Object')
         )
     }
 
@@ -86,16 +81,14 @@ function AvoidDeprecatedTypes {
             $suspectTypeName = $violation.Type.TypeName.FullName
         }
         else {
-            # New-Object <TypeName> case — find the element that matched a deprecated type
-            $strings = $violation.CommandElements | where {
-                $_ -is [StringConstantExpressionAst] -and
-                $_.Value -ne 'New-Object' -and
-                $typeRecommendations.ContainsKey($_.Value)
-            }
-            # This should never happen because we already found the type name when looking for the violations
-            # themselves but if it ever did, we'll just skip to the next violation
-            if ($strings.Count -lt 0) {continue}
-            $suspectTypeName = $strings[0].Value
+            # Bind positional and named arguments without treating constructor strings as type names.
+            $binding = [StaticParameterBinder]::BindCommand($violation, $true)
+            if ($binding.BindingExceptions.ContainsKey('TypeName') -or
+                -not $binding.BoundParameters.ContainsKey('TypeName')) { continue }
+            $typeArgument = $binding.BoundParameters['TypeName'].Value
+            if ($typeArgument -isnot [StringConstantExpressionAst] -or
+                -not $typeRecommendations.ContainsKey($typeArgument.Value)) { continue }
+            $suspectTypeName = $typeArgument.Value
         }
 
         $recommendation = $typeRecommendations[$suspectTypeName]
