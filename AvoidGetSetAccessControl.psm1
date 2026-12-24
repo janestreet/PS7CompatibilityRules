@@ -25,18 +25,19 @@ function AvoidGetSetAccessControl {
             $Ast
         )
         $Ast -is [InvokeMemberExpressionAst] -and
-            $Ast.Member.ToString() -match '(Set|Get)AccessControl'
+            $Ast.Member -is [StringConstantExpressionAst] -and
+            $Ast.Member.Value -in @('GetAccessControl', 'SetAccessControl')
     }
     $violations = $ScriptBlockAst.FindAll($accessControlMethodsPredicate, $false)
 
     foreach ($violation in $violations) {
         [DiagnosticRecord]@{
-            Message           = ("In PS7, the $($violation.Member.ToString()) method is not available. Please " +
+            Message           = ("In PS7, the $($violation.Member.Value) method is not available. Please " +
                                 'use Get-Acl and Set-Acl')
             Extent            = $violation.Extent
             RuleName          = $MyInvocation.MyCommand
             Severity          = 'Error'
-            RuleSuppressionID = $violation.Member.ToString()
+            RuleSuppressionID = $violation.Member.Value
         }
     }
 }
