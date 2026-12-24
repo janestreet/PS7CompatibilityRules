@@ -104,7 +104,9 @@ function NoHtmlParsing {
                 $Ast.Member.ToString() -in $suspectProperties -and
                 [bool](
                     $Ast.Expression.Pipeline.PipelineElements |
-                      where {$_.CommandElements[0].Value -eq $targetWebCmdlet}
+                      where {
+                          $_ -is [CommandAst] -and $_.CommandElements[0].Value -eq $targetWebCmdlet
+                      }
                 )
             )
         )
